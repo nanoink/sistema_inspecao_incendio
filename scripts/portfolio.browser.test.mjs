@@ -55,7 +55,9 @@ try {
         const completed = page.waitForEvent("download");
         await download.click();
         const file = await completed;
-        assert.equal(file.suggestedFilename(), doc.filename);
+        // CDNs may provide a Content-Disposition filename that takes priority
+        // over the anchor's suggested name. Validate either name and exact bytes.
+        assert.ok([doc.filename, path.posix.basename(doc.href)].includes(file.suggestedFilename()), "Unexpected PDF download name.");
         assert.equal(hash(await file.path()), hash(`public${doc.href}`), "Downloaded PDF differs from original.");
       }
       await canvas.screenshot({ path: path.join(output, `${name}-${index}-cover.png`) });
