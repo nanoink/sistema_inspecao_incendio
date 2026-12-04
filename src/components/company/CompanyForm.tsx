@@ -10,9 +10,9 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Check, ChevronsUpDown } from "lucide-react";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Loader2 } from "lucide-react";
+import { CnaeCombobox } from "./CnaeCombobox";
+import type { CnaeOption as CNAEData } from "@/lib/cnae-catalog";
 import { useAuth } from "@/hooks/useAuth";
 import {
   fetchAlturaOptions,
@@ -47,136 +47,6 @@ const formSchema = z.object({
 
 type FormData = z.infer<typeof formSchema>;
 
-interface CNAEData {
-  cnae: string;
-  grupo: string;
-  ocupacao_uso: string;
-  divisao: string;
-  descricao: string;
-  carga_incendio_mj_m2: number;
-}
-
-const CNAE_CATALOG_URL =
-  "https://script.google.com/macros/s/AKfycbwFuTToILsB-y5kbSkSI7u04jIoOlCOogPzUp6VSJbElZ-8u3pra5TtFRKR4J5aGvbX/exec";
-const CNAE_REQUEST_TIMEOUT_MS = 20_000;
-const CNAE_RENDER_LIMIT = 80;
-
-let cnaeOptionsCache: CNAEData[] | null = null;
-let cnaeOptionsRequest: Promise<CNAEData[]> | null = null;
-
-const normalizeCatalogText = (value: unknown) =>
-  typeof value === "string" || typeof value === "number"
-    ? String(value).trim()
-    : "";
-
-const normalizeCatalogSearch = (value: string) =>
-  value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .toLowerCase();
-
-const getVisibleCnaeOptions = (options: CNAEData[], search: string) => {
-  const normalizedSearch = normalizeCatalogSearch(search);
-
-  if (!normalizedSearch) {
-    return options.slice(0, CNAE_RENDER_LIMIT);
-  }
-
-  return options
-    .filter((option) =>
-      normalizeCatalogSearch(`${option.cnae} ${option.descricao}`).includes(
-        normalizedSearch,
-      ),
-    )
-    .slice(0, CNAE_RENDER_LIMIT);
-};
-
-const normalizeCnaeRow = (row: unknown): CNAEData | null => {
-  if (!row || typeof row !== "object") {
-    return null;
-  }
-
-  const item = row as Record<string, unknown>;
-  const cnae = normalizeCatalogText(item.CNAE ?? item.cnae);
-
-  if (!cnae) {
-    return null;
-  }
-
-  const cargaIncendio = Number(
-    item["CARGA DE INCÊNDIO (MJ/m2)"] ?? item.carga_incendio_mj_m2 ?? 0,
-  );
-
-  return {
-    cnae,
-    grupo: normalizeCatalogText(item.GRUPO ?? item.grupo),
-    ocupacao_uso: normalizeCatalogText(
-      item["OCUPAÇÃO/USO"] ?? item.ocupacao_uso,
-    ),
-    divisao: normalizeCatalogText(item["DIVISÃO"] ?? item.divisao),
-    descricao: normalizeCatalogText(item["DESCRIÇÃO"] ?? item.descricao),
-    carga_incendio_mj_m2: Number.isFinite(cargaIncendio) ? cargaIncendio : 0,
-  };
-};
-
-const fetchCnaeOptions = async (): Promise<CNAEData[]> => {
-  if (cnaeOptionsCache) {
-    return cnaeOptionsCache;
-  }
-
-  if (!cnaeOptionsRequest) {
-    cnaeOptionsRequest = (async () => {
-      const controller = new AbortController();
-      const timeoutId = window.setTimeout(
-        () => controller.abort(),
-        CNAE_REQUEST_TIMEOUT_MS,
-      );
-
-      try {
-        const response = await fetch(CNAE_CATALOG_URL, {
-          signal: controller.signal,
-        });
-
-        if (!response.ok) {
-          throw new Error(`Falha ao carregar CNAEs (${response.status}).`);
-        }
-
-        const data: unknown = await response.json();
-
-        if (!Array.isArray(data)) {
-          throw new Error("Resposta de CNAE inválida.");
-        }
-
-        const uniqueCnaes = new Map<string, CNAEData>();
-
-        data.forEach((row) => {
-          const option = normalizeCnaeRow(row);
-
-          if (option && !uniqueCnaes.has(option.cnae)) {
-            uniqueCnaes.set(option.cnae, option);
-          }
-        });
-
-        const options = Array.from(uniqueCnaes.values());
-
-        if (options.length === 0) {
-          throw new Error("O catálogo de CNAEs retornou vazio.");
-        }
-
-        cnaeOptionsCache = options;
-        return options;
-      } finally {
-        window.clearTimeout(timeoutId);
-      }
-    })().finally(() => {
-      cnaeOptionsRequest = null;
-    });
-  }
-
-  return cnaeOptionsRequest;
-};
-
 export function CompanyForm() {
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -188,11 +58,6 @@ export function CompanyForm() {
   const [alturaOptions, setAlturaOptions] = useState<AlturaOption[]>(
     getFallbackAlturaOptions,
   );
-  const [cnaeOptions, setCnaeOptions] = useState<CNAEData[]>([]);
-  const [cnaeOpen, setCnaeOpen] = useState(false);
-  const [cnaeSearch, setCnaeSearch] = useState("");
-  const [loadingCnaeOptions, setLoadingCnaeOptions] = useState(false);
-  const [cnaeLoadError, setCnaeLoadError] = useState(false);
   const [firstUserPassword, setFirstUserPassword] = useState("");
   const [firstUserCpf, setFirstUserCpf] = useState("");
   const [firstUserCargo, setFirstUserCargo] = useState("");
@@ -225,7 +90,6 @@ export function CompanyForm() {
     form.watch("altura_tipo"),
     alturaOptions,
   );
-  const visibleCnaeOptions = getVisibleCnaeOptions(cnaeOptions, cnaeSearch);
 
   const loadAlturaOptions = useCallback(async () => {
     try {
@@ -237,29 +101,7 @@ export function CompanyForm() {
     }
   }, []);
 
-  const loadCnaeOptions = useCallback(async () => {
-    if (loadingCnaeOptions || cnaeOptions.length > 0) {
-      return;
-    }
-
-    try {
-      setLoadingCnaeOptions(true);
-      setCnaeLoadError(false);
-      setCnaeOptions(await fetchCnaeOptions());
-    } catch (error) {
-      console.error("Error loading CNAE options from API:", error);
-      setCnaeLoadError(true);
-      toast({
-        title: "Erro ao carregar CNAEs",
-        description: "Não foi possível carregar a lista de CNAEs. Tente novamente.",
-        variant: "destructive",
-      });
-    } finally {
-      setLoadingCnaeOptions(false);
-    }
-  }, [cnaeOptions.length, loadingCnaeOptions, toast]);
-
-  // Height is critical and tiny; the larger external CNAE catalog loads on demand.
+  // CNAEs are bundled locally; height keeps its existing shared fallback.
   useEffect(() => {
     void loadAlturaOptions();
   }, [loadAlturaOptions]);
@@ -305,9 +147,8 @@ export function CompanyForm() {
   };
 
   // Handle CNAE selection
-  const handleCNAESelect = (selectedCnae: string) => {
-    form.setValue("cnae", selectedCnae);
-    const selected = cnaeOptions.find(c => c.cnae === selectedCnae);
+  const handleCNAESelect = (selected: CNAEData) => {
+    form.setValue("cnae", selected.cnae, { shouldDirty: true, shouldValidate: true });
     
     if (selected) {
       // Extract first letter from divisão for grupo
@@ -326,8 +167,6 @@ export function CompanyForm() {
       calculateRiskGrade(selected.carga_incendio_mj_m2, form.getValues("numero_ocupantes"));
     }
     
-    setCnaeSearch("");
-    setCnaeOpen(false);
   };
 
   // Calculate risk grade based on Table 3 (IT-01)
@@ -800,68 +639,7 @@ export function CompanyForm() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label>CNAE</Label>
-              <Popover
-                open={cnaeOpen}
-                onOpenChange={(open) => {
-                  setCnaeOpen(open);
-
-                  if (open) {
-                    void loadCnaeOptions();
-                  } else {
-                    setCnaeSearch("");
-                  }
-                }}
-              >
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={cnaeOpen}
-                    className="w-full justify-between"
-                  >
-                    {form.watch("cnae") || "Selecione o CNAE..."}
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[min(400px,calc(100vw-2rem))] p-0">
-                  <Command shouldFilter={false}>
-                    <CommandInput
-                      placeholder={
-                        loadingCnaeOptions ? "Carregando CNAEs..." : "Buscar CNAE..."
-                      }
-                      value={cnaeSearch}
-                      onValueChange={setCnaeSearch}
-                      disabled={loadingCnaeOptions}
-                    />
-                    <CommandList>
-                      <CommandEmpty>
-                        {loadingCnaeOptions
-                          ? "Carregando catálogo de CNAEs..."
-                          : cnaeLoadError
-                            ? "Falha ao carregar. Feche e abra para tentar novamente."
-                            : "Nenhum CNAE encontrado."}
-                      </CommandEmpty>
-                      <CommandGroup>
-                        {cnaeOpen && visibleCnaeOptions.map((cnae) => (
-                          <CommandItem
-                            key={cnae.cnae}
-                            value={cnae.cnae}
-                            onSelect={() => handleCNAESelect(cnae.cnae)}
-                          >
-                            <Check
-                              className={cn(
-                                "mr-2 h-4 w-4",
-                                form.watch("cnae") === cnae.cnae ? "opacity-100" : "opacity-0"
-                              )}
-                            />
-                            {cnae.cnae} - {cnae.descricao}
-                          </CommandItem>
-                        ))}
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
+              <CnaeCombobox value={form.watch("cnae")} onSelect={handleCNAESelect} />
             </div>
             
             <div className="space-y-2">

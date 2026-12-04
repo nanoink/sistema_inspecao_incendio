@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { ArrowLeft, Check, ChevronsUpDown, Loader2, Save } from "lucide-react";
+import { ArrowLeft, Loader2, Save } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { useToast } from "@/hooks/use-toast";
@@ -27,15 +27,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
+import { CnaeCombobox } from "@/components/company/CnaeCombobox";
+import type { CnaeOption as CNAEData } from "@/lib/cnae-catalog";
 import {
   fetchAlturaOptions,
   getAlturaSelectionState,
@@ -43,7 +36,6 @@ import {
   getStoredAlturaSelectionState,
   type AlturaOption,
 } from "@/lib/altura-options";
-import { cn } from "@/lib/utils";
 import { CompanyMembersManager } from "@/components/company/CompanyMembersManager";
 import { isMissingColumnError } from "@/lib/supabase-errors";
 
@@ -64,28 +56,17 @@ const formSchema = z.object({
 type FormData = z.infer<typeof formSchema>;
 type Company = Database["public"]["Tables"]["empresa"]["Row"];
 
-interface CNAEData {
-  cnae: string;
-  grupo: string;
-  ocupacao_uso: string;
-  divisao: string;
-  descricao: string;
-  carga_incendio_mj_m2: number;
-}
-
 const EditCompanyPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
   const [company, setCompany] = useState<Company | null>(null);
   const [loadingPage, setLoadingPage] = useState(true);
-  const [cnaeOpen, setCnaeOpen] = useState(false);
   const [cnaeData, setCnaeData] = useState<CNAEData | null>(null);
   const [grauRisco, setGrauRisco] = useState<string>("");
   const [alturaOptions, setAlturaOptions] = useState<AlturaOption[]>([]);
   const [alturaDenominacao, setAlturaDenominacao] = useState<string>("");
   const [alturaDescricao, setAlturaDescricao] = useState<string>("");
-  const [cnaeOptions, setCnaeOptions] = useState<CNAEData[]>([]);
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -114,41 +95,7 @@ const EditCompanyPage = () => {
       }
     };
 
-    const loadCnaeOptions = async () => {
-      try {
-        const response = await fetch(
-          "https://script.google.com/macros/s/AKfycbwFuTToILsB-y5kbSkSI7u04jIoOlCOogPzUp6VSJbElZ-8u3pra5TtFRKR4J5aGvbX/exec",
-        );
-        const data: unknown = await response.json();
-
-        if (!Array.isArray(data)) {
-          throw new Error("Resposta de CNAE invalida");
-        }
-
-        const mappedData = (data as Array<Record<string, unknown>>).map((item) => ({
-          cnae: item.CNAE || item.cnae,
-          grupo: item.GRUPO || item.grupo || "",
-          ocupacao_uso: item["OCUPAÃ‡ÃƒO/USO"] || item.ocupacao_uso || "",
-          divisao: item["DIVISÃƒO"] || item.divisao || "",
-          descricao: item["DESCRIÃ‡ÃƒO"] || item.descricao || "",
-          carga_incendio_mj_m2: Number(
-            item["CARGA DE INCÃŠNDIO (MJ/m2)"] || item.carga_incendio_mj_m2 || 0,
-          ),
-        }));
-
-        const uniqueCnaes = mappedData.filter(
-          (item: CNAEData, index: number, self: CNAEData[]) =>
-            index === self.findIndex((target) => target.cnae === item.cnae),
-        );
-
-        setCnaeOptions(uniqueCnaes);
-      } catch (error) {
-        console.error("Error loading CNAE options:", error);
-      }
-    };
-
     void loadAlturaOptions();
-    void loadCnaeOptions();
   }, []);
 
   useEffect(() => {
@@ -278,9 +225,8 @@ const EditCompanyPage = () => {
     setGrauRisco(risco);
   };
 
-  const handleCNAESelect = (selectedCnae: string) => {
-    form.setValue("cnae", selectedCnae);
-    const selected = cnaeOptions.find((item) => item.cnae === selectedCnae);
+  const handleCNAESelect = (selected: CNAEData) => {
+    form.setValue("cnae", selected.cnae, { shouldDirty: true, shouldValidate: true });
 
     if (selected) {
       const grupoLetra = selected.divisao?.charAt(0).toUpperCase() || "";
@@ -300,7 +246,6 @@ const EditCompanyPage = () => {
       );
     }
 
-    setCnaeOpen(false);
   };
 
   const handleAlturaChange = (tipo: string) => {
@@ -599,46 +544,7 @@ const EditCompanyPage = () => {
                   <div className="space-y-4">
                     <div className="space-y-2">
                       <FormLabel>CNAE *</FormLabel>
-                      <Popover open={cnaeOpen} onOpenChange={setCnaeOpen}>
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant="outline"
-                            role="combobox"
-                            aria-expanded={cnaeOpen}
-                            className="w-full justify-between"
-                          >
-                            {form.watch("cnae") || "Selecione o CNAE..."}
-                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-full p-0">
-                          <Command>
-                            <CommandInput placeholder="Buscar CNAE..." />
-                            <CommandList>
-                              <CommandEmpty>Nenhum CNAE encontrado.</CommandEmpty>
-                              <CommandGroup>
-                                {cnaeOptions.map((cnae) => (
-                                  <CommandItem
-                                    key={cnae.cnae}
-                                    value={cnae.cnae}
-                                    onSelect={() => handleCNAESelect(cnae.cnae)}
-                                  >
-                                    <Check
-                                      className={cn(
-                                        "mr-2 h-4 w-4",
-                                        form.watch("cnae") === cnae.cnae
-                                          ? "opacity-100"
-                                          : "opacity-0",
-                                      )}
-                                    />
-                                    {cnae.cnae} - {cnae.descricao}
-                                  </CommandItem>
-                                ))}
-                              </CommandGroup>
-                            </CommandList>
-                          </Command>
-                        </PopoverContent>
-                      </Popover>
+                      <CnaeCombobox value={form.watch("cnae")} onSelect={handleCNAESelect} />
                     </div>
 
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
