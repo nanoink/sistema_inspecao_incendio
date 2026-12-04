@@ -1,39 +1,32 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import {
-  ArrowRight,
-  Download,
-  ExternalLink,
-  FileText,
-  FolderOpen,
-  LogIn,
-  ShieldCheck,
-} from "lucide-react";
-
-import fireTetraedroLogo from "@/assets/firetetraedro-logo.svg";
-import fire360Hero from "@/assets/fire360-frontend-hero.jpg";
+import { Download, ExternalLink, FileText, FolderOpen, LogIn, ShieldCheck } from "lucide-react";
 import { FirePageHeader, FirePageShell } from "@/components/branding/FirePageShell";
+import { PortfolioPdfViewer } from "@/components/portfolio/PortfolioPdfViewer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const portfolioDocuments = [
   {
-    title: "Plataforma FIRE 360",
-    description:
-      "Conheça a plataforma que conecta inspeções em campo, compliance técnico, rastreabilidade e gestão contínua da segurança contra incêndio.",
+    id: "platform",
+    title: "PLATAFORMA FIRE 360",
+    tabLabel: "Plataforma FIRE 360",
+    description: "Conheça a plataforma de gestão contínua da segurança contra incêndio e seus recursos para inspeções, rastreabilidade e acompanhamento técnico.",
     href: "/downloads/plataforma-fire-360.pdf",
-    fileName: "plataforma-fire-360.pdf",
+    fileName: "PLATAFORMA FIRE 360.pdf",
     fileSize: "1,8 MB",
-    kind: "platform" as const,
+    pages: 13,
   },
   {
+    id: "company",
     title: "Portfólio Fire Tetraedro 2026",
-    description:
-      "Acesse a apresentação institucional da Fire Tetraedro e conheça o conjunto de soluções, serviços e capacidades técnicas da empresa.",
+    tabLabel: "Fire Tetraedro 2026",
+    description: "Acesse a apresentação institucional da Fire Tetraedro e conheça suas soluções, serviços e capacidades técnicas.",
     href: "/downloads/portfolio-fire-tetraedro-2026.pdf",
-    fileName: "portfolio-fire-tetraedro-2026.pdf",
+    fileName: "Portfólio Fire Tetraedro 2026.pdf",
     fileSize: "40,3 MB",
-    kind: "company" as const,
+    pages: 10,
   },
 ];
 
@@ -41,10 +34,7 @@ const PublicPortfolio = () => {
   useEffect(() => {
     const previousTitle = document.title;
     document.title = "Portfólio | FIRE 360";
-
-    return () => {
-      document.title = previousTitle;
-    };
+    return () => { document.title = previousTitle; };
   }, []);
 
   return (
@@ -53,126 +43,52 @@ const PublicPortfolio = () => {
         icon={FolderOpen}
         eyebrow="materiais oficiais"
         title="Portfólio Fire Tetraedro"
-        description="Baixe as apresentações institucionais e conheça a plataforma FIRE 360, seus recursos e a atuação técnica da Fire Tetraedro."
-        actions={
-          <>
-            <Button variant="outline" size="lg" asChild>
-              <Link to="/">
-                Conhecer o FIRE 360
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Link>
-            </Button>
-            <Button size="lg" asChild>
-              <Link to="/auth">
-                <LogIn className="mr-2 h-4 w-4" />
-                Acessar plataforma
-              </Link>
-            </Button>
-          </>
-        }
-        stats={[
-          { value: "2", label: "materiais disponíveis" },
-          { value: "PDF", label: "download direto" },
-        ]}
+        description="Visualize as apresentações oficiais da FIRE 360 e da Fire Tetraedro ou baixe os PDFs completos."
+        className="[&_.fire-app-stats]:grid-cols-2"
+        actions={<>
+          <Button variant="outline" size="lg" asChild><Link to="/">Conhecer o FIRE 360</Link></Button>
+          <Button size="lg" asChild><Link to="/auth"><LogIn className="mr-2 h-4 w-4" />Acessar plataforma</Link></Button>
+        </>}
+        stats={[{ value: "2", label: "materiais disponíveis" }, { value: "PDF", label: "visualização e download" }]}
       />
 
-      <section className="mx-auto max-w-6xl space-y-6" aria-labelledby="portfolio-documents-title">
-        <div className="fire-app-surface px-5 py-6 md:px-8 md:py-7">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <div className="fire-app-chip">
-                <ShieldCheck className="h-4 w-4" />
-                Conteúdo institucional
-              </div>
-              <h2
-                id="portfolio-documents-title"
-                className="fire-display mt-4 text-2xl font-bold tracking-[-0.03em] text-slate-950 md:text-3xl"
-              >
-                Escolha o material que deseja acessar
-              </h2>
-              <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground md:text-base">
-                Os documentos são disponibilizados diretamente pelo ambiente oficial e podem ser visualizados no navegador ou baixados para consulta.
-              </p>
-            </div>
-            <div className="flex items-center gap-3 rounded-2xl border border-primary/10 bg-primary/[0.06] px-4 py-3 text-sm font-semibold text-slate-700">
-              <FileText className="h-5 w-5 text-primary" />
-              Acesso público, sem necessidade de login
-            </div>
+      <section className="mx-auto max-w-6xl space-y-5" aria-labelledby="portfolio-documents-title">
+        <div className="flex flex-col gap-3 px-1 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 id="portfolio-documents-title" className="fire-display text-2xl font-bold tracking-[-0.03em] text-slate-950">Explore nossas apresentações</h2>
+            <p className="mt-2 text-base leading-6 text-muted-foreground">Selecione a aba do documento que deseja visualizar.</p>
           </div>
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-600"><ShieldCheck className="h-5 w-5 shrink-0 text-primary" />Acesso público, sem login</div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        <Tabs defaultValue="platform" className="space-y-5">
+          <TabsList className="grid h-auto w-full grid-cols-1 gap-2 rounded-2xl border border-slate-200 bg-slate-200/60 p-2 sm:grid-cols-2" aria-label="Apresentações disponíveis">
+            {portfolioDocuments.map((document) => (
+              <TabsTrigger key={document.id} value={document.id} className="gap-3 whitespace-normal rounded-xl px-4 py-4 text-base font-bold text-slate-600 data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-sm"><FileText className="h-5 w-5 shrink-0" />{document.tabLabel}</TabsTrigger>
+            ))}
+          </TabsList>
+
           {portfolioDocuments.map((document) => (
-            <Card
-              key={document.href}
-              className="fire-app-surface overflow-hidden border-white/70 transition-transform duration-300 hover:-translate-y-1"
-            >
-              {document.kind === "platform" ? (
-                <div className="relative aspect-[16/9] overflow-hidden bg-slate-950">
-                  <img
-                    src={fire360Hero}
-                    alt="Apresentação visual da plataforma FIRE 360"
-                    className="h-full w-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent" />
-                  <div className="absolute bottom-4 left-4 rounded-full border border-white/15 bg-slate-950/70 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.16em] text-white backdrop-blur">
-                    Plataforma digital
+            <TabsContent key={document.id} value={document.id} className="mt-0">
+              <Card className="fire-app-surface overflow-hidden border-white/70">
+                <CardHeader className="gap-5 p-5 sm:p-7 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="max-w-2xl space-y-3">
+                    <div className="flex flex-wrap items-center gap-3"><span className="fire-app-chip">Documento oficial</span><span className="text-sm font-medium text-muted-foreground">PDF · {document.pages} páginas · {document.fileSize}</span></div>
+                    <CardTitle className="fire-display text-2xl text-slate-950">{document.title}</CardTitle>
+                    <CardDescription className="text-base leading-7">{document.description}</CardDescription>
                   </div>
-                </div>
-              ) : (
-                <div className="relative flex aspect-[16/9] items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_80%_15%,rgba(255,91,31,0.28),transparent_28%),linear-gradient(135deg,#07162f,#0d2c54)] p-8">
-                  <div className="absolute inset-0 bg-[linear-gradient(rgba(115,231,255,0.08)_1px,transparent_1px),linear-gradient(90deg,rgba(115,231,255,0.08)_1px,transparent_1px)] bg-[size:34px_34px]" />
-                  <div className="relative text-center">
-                    <div className="mx-auto inline-flex rounded-[1.6rem] bg-white px-6 py-5 shadow-[0_22px_60px_rgba(0,0,0,0.24)]">
-                      <img
-                        src={fireTetraedroLogo}
-                        alt="Fire Tetraedro"
-                        className="h-16 w-auto md:h-20"
-                      />
-                    </div>
-                    <p className="mt-5 text-sm font-bold uppercase tracking-[0.2em] text-cyan-200">
-                      Portfólio corporativo 2026
-                    </p>
+                  <div className="flex shrink-0 flex-col gap-3 sm:flex-row lg:flex-col">
+                    <Button size="lg" asChild><a href={document.href} download={document.fileName}><Download className="mr-2 h-5 w-5" />Baixar PDF</a></Button>
+                    <Button variant="outline" size="lg" asChild><a href={document.href} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Abrir em nova aba</a></Button>
                   </div>
-                </div>
-              )}
-
-              <CardHeader className="space-y-3">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="fire-app-chip">Documento PDF</div>
-                  <span className="text-xs font-semibold text-muted-foreground">
-                    {document.fileSize}
-                  </span>
-                </div>
-                <CardTitle className="fire-display text-2xl text-slate-950">
-                  {document.title}
-                </CardTitle>
-                <CardDescription className="text-sm leading-6 md:text-base">
-                  {document.description}
-                </CardDescription>
-              </CardHeader>
-
-              <CardContent className="flex flex-col gap-3 sm:flex-row">
-                <Button className="flex-1" size="lg" asChild>
-                  <a href={document.href} download={document.fileName}>
-                    <Download className="mr-2 h-5 w-5" />
-                    Baixar arquivo
-                  </a>
-                </Button>
-                <Button className="flex-1" variant="outline" size="lg" asChild>
-                  <a href={document.href} target="_blank" rel="noreferrer">
-                    <ExternalLink className="mr-2 h-5 w-5" />
-                    Visualizar PDF
-                  </a>
-                </Button>
-              </CardContent>
-            </Card>
+                </CardHeader>
+                <CardContent className="px-3 pb-3 sm:px-5 sm:pb-5"><PortfolioPdfViewer key={document.href} href={document.href} title={document.title} /></CardContent>
+              </Card>
+            </TabsContent>
           ))}
-        </div>
+        </Tabs>
 
-        <footer className="fire-app-note text-center text-sm leading-6 text-muted-foreground">
-          Materiais oficiais da Fire Tetraedro. Para uma melhor experiência em dispositivos móveis, aguarde a conclusão do download antes de abrir o arquivo.
-        </footer>
+        <footer className="fire-app-note text-center text-sm leading-6 text-muted-foreground">Os downloads contêm os arquivos originais completos. O portfólio institucional tem 40,3 MB; em conexões móveis, o carregamento pode levar mais tempo.</footer>
       </section>
     </FirePageShell>
   );
